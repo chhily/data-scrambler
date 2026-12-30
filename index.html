@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Data Scrambler</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#17202a;--mute:#66717e;--line:#dde1e6;--accent:#2457d6;--hi:#fff4ce}
+@media(prefers-color-scheme:dark){:root{--bg:#12151a;--card:#1b2027;--fg:#e8ebef;--mute:#98a2ae;--line:#303741;--accent:#7aa2ff;--hi:#453b14}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px}
+h1{margin:0 0 4px;font-size:24px}h2{font-size:17px;margin:0 0 10px}
+p{color:var(--mute);margin:0 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:16px}
+.scroll{overflow:auto;max-height:420px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 10px;text-align:left;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+td.changed{background:var(--hi)}
+select,button,input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+textarea{width:100%;height:90px;margin-top:8px}
+button{cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent);color:var(--card)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Data Scrambler</h1>
+<p>Runs only in your browser. Your data is not uploaded anywhere.</p>
+
+<section>
+<h2>1. Load data</h2>
+<input type="file" id="file" accept=".csv,.tsv,.txt">
+<textarea id="paste" placeholder="Or paste CSV here. The first row must be column names."></textarea>
+<div class="row"><button id="load">Use pasted data</button><button id="sample">Try sample data</button><span id="msg" role="status"></span></div>
+</section>
+
+<section id="colSec" class="hidden">
+<h2>2. Detected columns and suggestions</h2>
+<p>Detection is a guess. Check every column before you share the result.</p>
+<div class="scroll"><table id="cols"></table></div>
+</section>
+
+<section id="prevSec" class="hidden">
+<h2>3. Preview (first 10 rows)</h2>
+<p>Highlighted cells are changed.</p>
+<div class="row"><label><input type="checkbox" id="orig"> Show original</label><button id="again">Scramble again</button><button class="primary" id="download">Download CSV</button></div>
+<div class="scroll"><table id="preview"></table></div>
+</section>
+</main>
+<script src="scrambler.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
