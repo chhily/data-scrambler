@@ -18,3 +18,6 @@ A browser tool that scrambles private data in CSV files. No server, install or d
 
 ## Test
     node test.js
+
+## SQL Server databases
+To scramble a restored database backup, see [sqlserver/README.md](sqlserver/README.md).
