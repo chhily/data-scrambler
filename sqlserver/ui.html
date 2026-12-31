@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Database Scrambler</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#17202a;--mute:#66717e;--line:#dde1e6;--accent:#2457d6;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#12151a;--card:#1b2027;--fg:#e8ebef;--mute:#98a2ae;--line:#303741;--accent:#7aa2ff;--bad:#ff8a80}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px}
+h1{font-size:24px;margin:0}h2{font-size:17px;margin:0 0 10px}p{color:var(--mute)}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:16px}
+.scroll{overflow:auto;max-height:420px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 10px;text-align:left;white-space:nowrap}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--card)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+[hidden]{display:none}#msg{position:sticky;bottom:0;background:var(--card);padding:10px;border-radius:8px}.error{color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+<h1>Database Scrambler</h1>
+<p>Runs on this computer only. Use a restored <b>copy</b> whose name ends with _scramble.</p>
+
+<section>
+<h2>1. Connect</h2>
+<form id="connect" class="row">
+<input name="server" value="localhost" aria-label="Server" placeholder="Server" required>
+<input name="database" aria-label="Database" placeholder="Shop_scramble" required>
+<input name="user" aria-label="User" placeholder="User (empty = Windows login)">
+<input name="password" type="password" aria-label="Password" placeholder="Password">
+<button class="primary">Connect and detect</button>
+</form>
+</section>
+
+<section id="colSec" hidden>
+<h2>2. Check the columns</h2>
+<p>Detection is a guess. Key columns are kept unless you change them.</p>
+<div class="scroll"><table id="cols"></table></div>
+<p><button id="preview">Preview</button></p>
+</section>
+
+<section id="prevSec" hidden>
+<h2>3. Preview</h2>
+<p>These are real values. Do not share this screen. Final fake values will differ.</p>
+<div class="scroll"><table id="rows"></table></div>
+</section>
+
+<section id="applySec" hidden>
+<h2>4. Apply</h2>
+<p>This permanently changes the copy. Type the database name to confirm.</p>
+<div class="row"><input id="confirm" aria-label="Database name"><button id="apply" class="primary">Scramble database</button></div>
+</section>
+<p id="msg" role="status"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const KINDS = ['email','phone','name','id','date','money','number','address','category','text','other'];
+let columns = [];
+
+async function call(path, body, busy) {
+  const buttons = document.querySelectorAll('button');
+  buttons.forEach(b => b.disabled = true);
+  say(busy);
+  try {
+    const res = await fetch(path, {method: 'POST', headers: {'X-Token': '__TOKEN__'}, body: JSON.stringify(body)});
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.error);
+    say('');
+    return out;
+  } catch (e) {
+    say(e.message, true);
+  } finally {
+    buttons.forEach(b => b.disabled = false);
+  }
+}
+function say(text, error) { $('msg').textContent = text; $('msg').className = error ? 'error' : ''; }
+function addRow(table, cells, tag = 'td') {
+  const tr = table.insertRow();
+  for (const c of cells) {
+    const td = tr.appendChild(document.createElement(tag));
+    if (c instanceof Node) td.appendChild(c); else td.textContent = c;
+  }
+}
+function select(label, options, value, set) {
+  const s = document.createElement('select');
+  s.setAttribute('aria-label', label);
+  for (const o of options) s.add(new Option(o));
+  s.value = value;
+  s.onchange = () => { set(s.value); $('prevSec').hidden = $('applySec').hidden = true; };
+  return s;
+}
+
+$('connect').onsubmit = async e => {
+  e.preventDefault();
+  $('colSec').hidden = $('prevSec').hidden = $('applySec').hidden = true;
+  const out = await call('/connect', Object.fromEntries(new FormData(e.target)), 'Reading the database...');
+  if (!out) return;
+  e.target.password.value = '';
+  columns = out.columns;
+  const t = $('cols');
+  t.replaceChildren();
+  addRow(t, ['Table', 'Column', 'SQL type', 'Detected as', 'Method'], 'th');
+  for (const c of columns) {
+    addRow(t, [c.schema + '.' + c.table, c.column + (c.is_key ? ' (key)' : ''), c.sql_type,
+      select('Kind of ' + c.column, KINDS, c.kind, v => c.kind = v),
+      select('Method for ' + c.column, c.methods, c.method, v => c.method = v)]);
+  }
+  $('colSec').hidden = false;
+  say(columns.length + ' columns found.');
+};
+$('preview').onclick = async () => {
+  $('prevSec').hidden = $('applySec').hidden = true;
+  const out = await call('/preview', {columns}, 'Making a preview...');
+  if (!out) return;
+  const t = $('rows');
+  t.replaceChildren();
+  addRow(t, ['Column', 'Original', 'Scrambled'], 'th');
+  out.rows.forEach(r => addRow(t, r));
+  $('prevSec').hidden = $('applySec').hidden = false;
+};
+$('apply').onclick = async () => {
+  const out = await call('/apply', {columns, confirm: $('confirm').value}, 'Scrambling. Do not close this page...');
+  if (!out) return;
+  $('confirm').value = '';
+  $('applySec').hidden = $('prevSec').hidden = true;
+  say('Done. ' + out.changed + ' columns scrambled. To share it, export a BACPAC, not a .bak.');
+};
+</script>
+</body>
+</html>

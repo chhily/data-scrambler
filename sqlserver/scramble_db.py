@@ -38,7 +38,7 @@ def table_name(c):
     return f"{q(c['schema'])}.{q(c['table'])}"
 
 
-def connect(args):
+def connect(args, password=None):
     import pyodbc
 
     def braced(v):
@@ -47,8 +47,10 @@ def connect(args):
     parts = [f"DRIVER={braced(args.driver)}", f"SERVER={braced(args.server)}",
              f"DATABASE={braced(args.database)}", "TrustServerCertificate=yes"]
     if args.user:
-        import getpass
-        parts += [f"UID={braced(args.user)}", f"PWD={braced(getpass.getpass('Password: '))}"]
+        if password is None:
+            import getpass
+            password = getpass.getpass("Password: ")
+        parts += [f"UID={braced(args.user)}", f"PWD={braced(password)}"]
     else:
         parts.append("Trusted_Connection=yes")
     return pyodbc.connect(";".join(parts), autocommit=False)
@@ -75,7 +77,7 @@ def read_columns(cur):
     return out
 
 
-def make_plan(cur, path):
+def build_plan(cur):
     columns = read_columns(cur)
     for c in columns:
         samples = []
@@ -85,6 +87,11 @@ def make_plan(cur, path):
                 f"SELECT TOP 200 {col} FROM {table_name(c)} WHERE {col} IS NOT NULL").fetchall()]
         c["kind"] = rules.detect(c["column"], c["sql_type"], samples)
         c["method"] = rules.suggest(c["kind"], c["sql_type"], c["is_key"])
+    return columns
+
+
+def make_plan(cur, path):
+    columns = build_plan(cur)
     with open(path, "x", encoding="utf-8") as f:
         json.dump(columns, f, indent=2)
     print(f"Wrote {path} with {len(columns)} columns. Review every 'kind' and 'method' before applying.")
@@ -92,7 +99,12 @@ def make_plan(cur, path):
 
 def load_plan(cur, path):
     with open(path, encoding="utf-8") as f:
-        saved = {(c["schema"], c["table"], c["column"]): c for c in json.load(f)}
+        return merge_plan(cur, json.load(f))
+
+
+def merge_plan(cur, entries):
+    """Apply chosen kinds and methods to the columns that are in the database now."""
+    saved = {(c["schema"], c["table"], c["column"]): c for c in entries}
     columns = read_columns(cur)
     for c in columns:
         entry = saved.get((c["schema"], c["table"], c["column"]))

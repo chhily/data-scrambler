@@ -9,7 +9,12 @@ Install Python 3.9+ and Microsoft ODBC Driver 18 for SQL Server, then:
 
     pip install -r requirements.txt
 
-## Steps
+## Easy way: the screen
+Restore your copy (step 1 below). Then on Windows, double-click `start.bat`. On other systems run `python ui.py`. A page opens in your browser: connect, check the columns, preview, apply.
+
+You still need Python and the ODBC driver installed once.
+
+## Command line steps
 1. Restore the backup under a new name ending in `_scramble`. In SSMS: right-click Databases, Restore Database, and change the destination name. Check the Files page so it does not use the live database's file paths.
 2. Make a plan (contains column names, no data):
 
